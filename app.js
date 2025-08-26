@@ -65,6 +65,13 @@ async function register() {
 
 // Logout function
 function logout() {
+    // Clear all character data from localStorage
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('character_')) {
+            localStorage.removeItem(key);
+        }
+    }
     localStorage.removeItem('user');
     location.reload();
 }
@@ -101,10 +108,68 @@ async function loadCharacter() {
     }
 }
 
+// Points system
+function calculateTotalPoints(level) {
+    return 50 + (level * 5); // Base 50 points + 5 points per level
+}
+
+function updatePoints() {
+    const level = parseInt(document.getElementById('char-level').value) || 0;
+    const totalPoints = calculateTotalPoints(level);
+    
+    const stats = [
+        'ninjutsu', 'taijutsu', 'genjutsu', 'health', 
+        'strength', 'speed', 'stamina', 'hand-seals'
+    ];
+    
+    let usedPoints = 0;
+    stats.forEach(stat => {
+        const value = parseInt(document.getElementById(`char-${stat}`).value) || 0;
+        usedPoints += value;
+    });
+
+    const availablePoints = totalPoints - usedPoints;
+    document.getElementById('available-points').textContent = availablePoints;
+    document.getElementById('total-points').textContent = totalPoints;
+
+    // Disable save button if points are overspent
+    const saveButton = document.querySelector('button[onclick="saveCharacter()"]');
+    if (availablePoints < 0) {
+        saveButton.disabled = true;
+        saveButton.classList.add('opacity-50', 'cursor-not-allowed');
+        alert('You have used more points than available!');
+    } else {
+        saveButton.disabled = false;
+        saveButton.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
+}
+
+// Add level change handler
+document.getElementById('char-level').addEventListener('change', updatePoints);
+
 // Save character data
 async function saveCharacter() {
     const user = JSON.parse(localStorage.getItem('user'));
     if (!user) return;
+
+    const level = parseInt(document.getElementById('char-level').value) || 0;
+    const totalPoints = calculateTotalPoints(level);
+    
+    const stats = [
+        'ninjutsu', 'taijutsu', 'genjutsu', 'health', 
+        'strength', 'speed', 'stamina', 'hand-seals'
+    ];
+    
+    let usedPoints = 0;
+    stats.forEach(stat => {
+        const value = parseInt(document.getElementById(`char-${stat}`).value) || 0;
+        usedPoints += value;
+    });
+
+    if (usedPoints > totalPoints) {
+        alert('You have used more points than available!');
+        return;
+    }
 
     const character = {
         name: document.getElementById('char-name').value,
@@ -112,21 +177,22 @@ async function saveCharacter() {
         gender: document.getElementById('char-gender').value,
         age: document.getElementById('char-age').value,
         class: document.getElementById('char-class').value,
-        level: document.getElementById('char-level').value,
-        strength: document.getElementById('char-strength').value,
+        level: level,
+        ninjutsu: document.getElementById('char-ninjutsu').value,
+        taijutsu: document.getElementById('char-taijutsu').value,
+        genjutsu: document.getElementById('char-genjutsu').value,
         health: document.getElementById('char-health').value,
+        strength: document.getElementById('char-strength').value,
         speed: document.getElementById('char-speed').value,
         stamina: document.getElementById('char-stamina').value,
-        cursedEnergy: document.getElementById('char-cursed-energy').value,
+        handSeals: document.getElementById('char-hand-seals').value,
         technique: document.getElementById('char-technique').value,
-        intelligence: document.getElementById('char-intelligence').value,
         backstory: document.getElementById('char-backstory').value,
         inventory: getInventoryItems(),
         skills: getSkillItems()
     };
 
     try {
-        // Here you would typically save to the database
         localStorage.setItem(`character_${user.email}`, JSON.stringify(character));
         alert('Character saved successfully!');
     } catch (error) {
@@ -141,15 +207,20 @@ function populateCharacterForm(character) {
     document.getElementById('char-gender').value = character.gender || '';
     document.getElementById('char-age').value = character.age || '';
     document.getElementById('char-class').value = character.class || '';
-    document.getElementById('char-level').value = character.level || '';
-    document.getElementById('char-strength').value = character.strength || '';
-    document.getElementById('char-health').value = character.health || '';
-    document.getElementById('char-speed').value = character.speed || '';
-    document.getElementById('char-stamina').value = character.stamina || '';
-    document.getElementById('char-cursed-energy').value = character.cursedEnergy || '';
+    document.getElementById('char-level').value = character.level || '0';
+    document.getElementById('char-ninjutsu').value = character.ninjutsu || '0';
+    document.getElementById('char-taijutsu').value = character.taijutsu || '0';
+    document.getElementById('char-genjutsu').value = character.genjutsu || '0';
+    document.getElementById('char-health').value = character.health || '0';
+    document.getElementById('char-strength').value = character.strength || '0';
+    document.getElementById('char-speed').value = character.speed || '0';
+    document.getElementById('char-stamina').value = character.stamina || '0';
+    document.getElementById('char-hand-seals').value = character.handSeals || '0';
     document.getElementById('char-technique').value = character.technique || '';
-    document.getElementById('char-intelligence').value = character.intelligence || '';
     document.getElementById('char-backstory').value = character.backstory || '';
+
+    // Update points display
+    updatePoints();
 
     // Populate inventory and skills
     const inventoryList = document.getElementById('inventory-list');
@@ -180,23 +251,23 @@ function addInventoryItem() {
 }
 
 function addInventoryItemToDOM(name, description) {
-    const inventoryList = document.getElementById('inventory-list');
-    const itemDiv = document.createElement('div');
-    itemDiv.className = 'item-card flex justify-between items-center p-2 rounded-md';
-    itemDiv.innerHTML = `
-        <div>
-            <strong>${name}</strong>: ${description}
-        </div>
-        <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700">×</button>
+    const div = document.createElement('div');
+    div.className = 'flex gap-2 items-center';
+    div.innerHTML = `
+        <input type="text" value="${name}" class="flex-1 px-3 py-2 bg-gray-700 rounded-md inventory-name">
+        <input type="text" value="${description}" class="flex-2 px-3 py-2 bg-gray-700 rounded-md inventory-desc">
+        <button onclick="this.parentElement.remove()" class="bg-red-600 hover:bg-red-700 px-3 py-2 rounded-md">Delete</button>
     `;
-    inventoryList.appendChild(itemDiv);
+    document.getElementById('inventory-list').appendChild(div);
 }
 
 function getInventoryItems() {
     const items = [];
-    document.querySelectorAll('#inventory-list .item-card').forEach(item => {
-        const [name, description] = item.querySelector('div').textContent.split(': ');
-        items.push({ name: name.trim(), description: description.trim() });
+    document.querySelectorAll('#inventory-list > div').forEach(div => {
+        items.push({
+            name: div.querySelector('.inventory-name').value,
+            description: div.querySelector('.inventory-desc').value
+        });
     });
     return items;
 }
@@ -214,23 +285,23 @@ function addSkill() {
 }
 
 function addSkillItemToDOM(name, description) {
-    const skillsList = document.getElementById('skills-list');
-    const skillDiv = document.createElement('div');
-    skillDiv.className = 'skill-card flex justify-between items-center p-2 rounded-md';
-    skillDiv.innerHTML = `
-        <div>
-            <strong>${name}</strong>: ${description}
-        </div>
-        <button onclick="this.parentElement.remove()" class="text-red-500 hover:text-red-700">×</button>
+    const div = document.createElement('div');
+    div.className = 'flex gap-2 items-center';
+    div.innerHTML = `
+        <input type="text" value="${name}" class="flex-1 px-3 py-2 bg-gray-700 rounded-md skill-name">
+        <input type="text" value="${description}" class="flex-2 px-3 py-2 bg-gray-700 rounded-md skill-desc">
+        <button onclick="this.parentElement.remove()" class="bg-red-600 hover:bg-red-700 px-3 py-2 rounded-md">Delete</button>
     `;
-    skillsList.appendChild(skillDiv);
+    document.getElementById('skills-list').appendChild(div);
 }
 
 function getSkillItems() {
     const skills = [];
-    document.querySelectorAll('#skills-list .skill-card').forEach(skill => {
-        const [name, description] = skill.querySelector('div').textContent.split(': ');
-        skills.push({ name: name.trim(), description: description.trim() });
+    document.querySelectorAll('#skills-list > div').forEach(div => {
+        skills.push({
+            name: div.querySelector('.skill-name').value,
+            description: div.querySelector('.skill-desc').value
+        });
     });
     return skills;
 }
@@ -248,22 +319,30 @@ async function loadAllCharacters() {
             const character = JSON.parse(localStorage.getItem(key));
             
             const characterDiv = document.createElement('div');
-            characterDiv.className = 'bg-gray-700 p-4 rounded-lg';
+            characterDiv.className = 'bg-gray-700 p-4 rounded-md';
             characterDiv.innerHTML = `
                 <div class="flex justify-between items-center mb-2">
-                    <h3 class="text-xl font-semibold">${character.name}</h3>
+                    <h3 class="text-lg font-semibold">${character.name || 'Unnamed'}</h3>
                     <span class="text-gray-400">${email}</span>
                 </div>
-                <div class="grid grid-cols-2 gap-4 text-sm">
-                    <div>Role: ${character.role}</div>
-                    <div>Class: ${character.class}</div>
-                    <div>Level: ${character.level}</div>
-                    <div>Gender: ${character.gender}</div>
+                <div class="grid grid-cols-2 gap-2 text-sm mb-2">
+                    <div>Level: ${character.level || 'N/A'}</div>
+                    <div>Class: ${character.class || 'N/A'}</div>
                 </div>
-                <button onclick="viewCharacterDetails('${email}')" 
-                        class="mt-2 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-md w-full">
-                    View Details
-                </button>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <div>Ninjutsu: ${character.ninjutsu || '0'}</div>
+                    <div>Taijutsu: ${character.taijutsu || '0'}</div>
+                    <div>Genjutsu: ${character.genjutsu || '0'}</div>
+                    <div>Health: ${character.health || '0'}</div>
+                    <div>Strength: ${character.strength || '0'}</div>
+                    <div>Speed: ${character.speed || '0'}</div>
+                    <div>Stamina: ${character.stamina || '0'}</div>
+                    <div>Hand Seals: ${character.handSeals || '0'}</div>
+                </div>
+                <div class="mt-2">
+                    <button onclick="viewCharacterDetails('${email}')" class="text-blue-400 hover:text-blue-500">View Details</button>
+                    <button onclick="deleteCharacter('${email}')" class="text-red-400 hover:text-red-500 ml-2">Delete</button>
+                </div>
             `;
             userList.appendChild(characterDiv);
         }
@@ -285,29 +364,31 @@ function viewCharacterDetails(email) {
             </div>
             <div class="space-y-4">
                 <div class="grid grid-cols-2 gap-4">
-                    <div>Role: ${character.role}</div>
-                    <div>Class: ${character.class}</div>
-                    <div>Level: ${character.level}</div>
-                    <div>Gender: ${character.gender}</div>
-                    <div>Age: ${character.age}</div>
+                    <div>Role: ${character.role || 'N/A'}</div>
+                    <div>Class: ${character.class || 'N/A'}</div>
+                    <div>Level: ${character.level || 'N/A'}</div>
+                    <div>Gender: ${character.gender || 'N/A'}</div>
+                    <div>Age: ${character.age || 'N/A'}</div>
                 </div>
                 
                 <div class="border-t border-gray-700 pt-4">
                     <h3 class="font-semibold mb-2">Stats</h3>
                     <div class="grid grid-cols-2 gap-4">
-                        <div>Strength: ${character.strength}</div>
-                        <div>Health: ${character.health}</div>
-                        <div>Speed: ${character.speed}</div>
-                        <div>Stamina: ${character.stamina}</div>
-                        <div>Cursed Energy: ${character.cursedEnergy}</div>
-                        <div>Intelligence: ${character.intelligence}</div>
-                        <div>Technique: ${character.technique}</div>
+                        <div>Ninjutsu: ${character.ninjutsu || '0'}</div>
+                        <div>Taijutsu: ${character.taijutsu || '0'}</div>
+                        <div>Genjutsu: ${character.genjutsu || '0'}</div>
+                        <div>Health: ${character.health || '0'}</div>
+                        <div>Strength: ${character.strength || '0'}</div>
+                        <div>Speed: ${character.speed || '0'}</div>
+                        <div>Stamina: ${character.stamina || '0'}</div>
+                        <div>Hand Seals: ${character.handSeals || '0'}</div>
+                        <div class="col-span-2">Technique: ${character.technique || 'None'}</div>
                     </div>
                 </div>
                 
                 <div class="border-t border-gray-700 pt-4">
                     <h3 class="font-semibold mb-2">Back Story</h3>
-                    <p>${character.backstory}</p>
+                    <p>${character.backstory || 'No backstory provided'}</p>
                 </div>
                 
                 <div class="border-t border-gray-700 pt-4">
